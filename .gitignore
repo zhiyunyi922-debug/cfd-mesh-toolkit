@@ -1,0 +1,8 @@
+/work/
+/outputs/
+/dist/
+node_modules/
+*.xlsx
+*.pdf
+.DS_Store
+Thumbs.db

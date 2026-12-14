@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Plan mesh refinement, estimate first-layer heights, check GCI and plot monitor histories offline.">
+<title>CFD Mesh Toolkit</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand">
+      <svg width="38" height="40" viewBox="0 0 42 44" fill="none" aria-hidden="true">
+        <path fill="#075848" d="M21 1 40 11.5V32L21 43 2 32V11.5Z"/>
+        <path fill="#49c49f" d="M21 1 40 11.5 21 22 2 11.5Z"/>
+        <path fill="#138373" d="M40 11.5V32L21 43V22Z"/>
+        <path stroke="#f5faf7" stroke-width="1.5" d="M2 11.5 21 22 40 11.5M21 22V43M11.5 6.3 30.5 16.8V37.5M30.5 6.3 11.5 16.8V37.5M2 21.7 21 32.5 40 21.7"/>
+      </svg>
+      <div>CFD Mesh Toolkit<small>v0.1.0</small></div>
+    </div>
+    <div class="actions"><button id="lang">English</button><button id="print"></button><button class="solid" id="excel"></button></div>
+  </div>
+  <nav class="wrap" id="nav" aria-label="Tools"></nav>
+</header>
+<main class="wrap">
+  <div class="intro"><div><h1 id="title"></h1><p id="lead"></p></div><button class="subtle" id="reset"></button></div>
+  <div class="layout">
+    <section class="inputs">
+      <div class="bar"><h2 id="inputsLabel"></h2><span id="type"></span></div>
+      <div id="fields"></div>
+    </section>
+    <section class="results" aria-live="polite" aria-atomic="true">
+      <div class="bar"><h2 id="resultsLabel"></h2><button id="svg"></button></div>
+      <div id="readout"></div>
+      <figure><div id="plot"></div><figcaption id="caption"></figcaption></figure>
+      <div id="notes"></div>
+    </section>
+  </div>
+  <details><summary id="methodTitle"></summary><div id="method"></div></details>
+  <div id="message" role="status"></div>
+</main>
+<footer class="wrap"><span id="privacy"></span><span>CFD Mesh Toolkit  /  MIT</span></footer>
+<noscript>This offline calculator needs JavaScript. 请在支持 JavaScript 的浏览器里打开。</noscript>
+<script src="src/mesh.js"></script>
+<script src="src/layers.js"></script>
+<script src="src/gci.js"></script>
+<script src="src/table.js"></script>
+<script src="src/plots.js"></script>
+<script src="src/xlsx.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

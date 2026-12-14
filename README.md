@@ -6,7 +6,7 @@
 
 ## Run locally
 
-Download the source archive from **Code → Download ZIP**, extract it, and open `index.html` in a modern browser. Keep the `src` folder beside the page. For a portable copy, run `node build.js` with Node.js 22 or newer, then open `dist/CFD-Mesh-Toolkit.html`. The built file can be moved on its own. Inputs are kept in page memory. Export the results before closing the page.
+Open [the portable HTML](portable/CFD-Mesh-Toolkit.html) and choose **Download raw file**, then open the saved file in a modern browser. Alternatively, download and extract **Code → Download ZIP** and open `index.html` with the `src` folder beside it. To rebuild the portable version locally, run `node build.js` with Node.js 22 or newer and open `dist/CFD-Mesh-Toolkit.html`. Inputs are kept in page memory. Export the results before closing the page.
 
 ## Try a refinement study
 

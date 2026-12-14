@@ -1,6 +1,6 @@
 # CFD Mesh Toolkit 使用指南
 
-这是一套可以离线运行的中英文 CFD 计算工具。下载项目 ZIP 后完整解压，双击 `index.html`，保留旁边的 `src` 文件夹。若已拿到单文件版 `CFD-Mesh-Toolkit.html`，可以直接打开。右上角可切换语言。页面不上传数据，关闭前请先导出结果。
+这是一套可以离线运行的中英文 CFD 计算工具。打开[单文件版](portable/CFD-Mesh-Toolkit.html)，点击右上方的下载按钮（Download raw file），保存后双击即可使用。也可以下载项目 ZIP 后完整解压，打开 `index.html`，保留旁边的 `src` 文件夹。右上角可切换语言。页面不上传数据，关闭前请先导出结果。
 
 [English](README.md) · [网格计算](docs/mesh.md) · [边界层公式](docs/layers.md) · [GCI 方法](docs/gci.md) · [导入格式](docs/table.md)
 

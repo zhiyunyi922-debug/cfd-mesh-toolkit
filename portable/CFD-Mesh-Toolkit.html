@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Plan mesh refinement, estimate first-layer heights, check GCI and plot monitor histories offline.">
+<title>CFD Mesh Toolkit</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#112f2b;--green:#086755;--muted:#536e68;--line:#d8e3de;--soft:#eff7f3;--mono:Consolas,"SFMono-Regular",monospace}
+body{margin:0;color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif;background:#f4f7f5;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button,.file{background:white;border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:8px 14px;font-size:14px;font-weight:600;transition:background .15s}
+button:hover,.file:hover{background:#eef5f1;border-color:#a6c5b6}
+button:disabled{opacity:.45;cursor:default}
+button.solid{background:var(--green);color:#fff;border-color:var(--green)}
+button.solid:hover{background:#074d42}
+*:focus-visible{outline:3px solid #e98144;outline-offset:2px}
+.wrap{width:min(1160px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.top,.brand,.actions,.bar,.intro,footer,nav,nav button,.axis,.row,.pick{display:flex;align-items:center}
+.top,.bar,.intro,footer{justify-content:space-between;gap:12px}
+.top{padding:21px 0 16px}
+.brand{gap:12px;font-size:21px;font-weight:700;letter-spacing:-.6px}
+.brand small{margin-left:11px;font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.3px}
+.actions{gap:8px}
+#lang,.subtle,#svg{background:transparent;border-color:transparent;color:var(--green)}
+#lang:hover,.subtle:hover,#svg:hover{background:var(--soft)}
+nav{gap:30px;overflow:auto}
+nav button{border:none;color:var(--muted);border-radius:0;border-bottom:3px solid transparent;gap:9px;padding:15px 3px 14px;white-space:nowrap;font-size:15px}
+nav button[aria-current=true]{border-color:var(--green);color:var(--green)}
+nav button svg{width:19px;height:19px}
+.intro{margin:27px 0 22px;align-items:end}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(25px,2.5vw,32px);font-weight:680;letter-spacing:-.8px;line-height:1.4}
+#lead{color:var(--muted);margin-top:6px}
+.subtle{white-space:nowrap;padding:6px;font-weight:500}
+.layout{display:grid;grid-template-columns: minmax(340px,.95fr) minmax(0,1.46fr);gap:21px;align-items:start}
+section,details{background:white;border:1px solid var(--line);box-shadow:0 3px 7px #1e3f3604;border-radius:15px;min-width:0}
+.bar{padding:14px 24px;min-height:61px;border-bottom:1px solid #e3ede7}
+.bar h2{font-size:17px;font-weight:650}
+.bar span,.hint,figcaption,#type,#notes,footer{font-size:13px;color:var(--muted)}
+#svg{padding:4px 8px;font-size:13px}
+#fields{padding:21px 24px 23px}
+.row{gap:15px;margin-bottom:17px;align-items:start}
+.row>*{flex:1;min-width:0}
+label,.fieldLabel{display:block;font-size:14px;font-weight:550}
+input:not([type=checkbox]),select{width:100%;display:block;background:#fbfdfc;border-radius:7px;border:1px solid #cddbd4;margin-top:6px;padding:9px 11px;height:43px;font:16px var(--mono);min-width:0}
+select{font:14px "Segoe UI",system-ui,sans-serif}
+input[type=checkbox]{accent-color:var(--green);width:18px;height:18px;cursor:pointer}
+.axis{display:grid;grid-template-columns:22px minmax(0,1.35fr) minmax(0,1fr) 50px;gap:12px;align-items:center;margin-bottom:12px;text-align:center}
+.axis.head{font-size:13px;color:var(--muted);margin-bottom:8px}
+.axis input:not([type=checkbox]),.gridCase input:not([type=checkbox]){margin:0}
+.axis input[type=checkbox]{margin:auto}
+.axis b{color:var(--green);font-family:var(--mono)}
+.separate{border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
+.hint{line-height:1.7;margin-top:13px;overflow-wrap:anywhere}
+.equation{padding:14px 16px;border-radius:8px;background:var(--soft);color:#22564d;margin-top:15px;overflow-wrap:anywhere}
+.equation strong{font-family:var(--mono);font-weight:600}
+#readout{padding:17px 24px 0}
+.big{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.big small,.metrics small{display:block;color:var(--muted);font-size:13px}
+.big strong{font-size:clamp(23px,2.6vw,34px);letter-spacing:-1px;color:var(--green);line-height:1.35;overflow-wrap:anywhere}
+.big .delta{text-align:right}
+.big .delta strong{font-size:20px;letter-spacing:-.4px;color:var(--ink)}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:15px;background:var(--soft);padding:13px 0;border-radius:10px;row-gap:12px}
+.metrics div{padding:0 15px;overflow-wrap:anywhere}
+.metrics div:not(:nth-child(3n+1)){border-left:1px solid #ccded6}
+.metrics b{display:block;line-height:1.45;font-size:17px;font-weight:620}
+figure{padding:6px 22px 0;text-align:center}
+#plot svg{width:100%;height:auto;display:block;max-height:257px}
+#notes{padding:14px 24px 20px;line-height:1.65}
+.notice,.error{padding:11px 14px;border-radius:8px;background:#fff5e6;color:#864614;margin-top:8px;overflow-wrap:anywhere}
+.error{color:#8b3328;background:#fff0ea}
+details{margin-top:18px;padding:15px 23px}
+summary{font-weight:600;cursor:pointer}
+#method{margin:12px 0 5px;color:var(--muted);font-size:14px;line-height:1.8}
+footer{padding:24px 0 30px;flex-wrap:wrap}
+.gridCase{display:grid;gap:10px;grid-template-columns:1fr 1.65fr 1.65fr;align-items:center;margin-bottom:10px;font-size:14px}
+.pick{flex-direction:column;gap:7px;margin-bottom:20px;padding:19px 8px;border-radius:10px;text-align:center;border:1px dashed #accbbf;background:#f5faf8}
+.pick span{overflow-wrap:anywhere;max-width:100%}
+.pick input{position:absolute !important;opacity:0;width:1px !important;height:1px !important;padding:0 !important}
+.pick:focus-within{outline:2px solid var(--green)}
+#message:empty{display:none}
+#message{padding:10px 0;color:var(--green)}
+[hidden]{display:none!important}
+@media (max-width:900px){
+  .wrap{width:94%}.layout{gap:12px;grid-template-columns: .95fr 1.2fr}
+  .bar,#fields,#readout,#notes,figure{padding-left:16px;padding-right:16px}
+  .metrics div{padding:0 9px}.metrics b{font-size:16px}
+  .axis{gap:7px}nav{gap:15px}.brand small{display:none}
+}
+@media (max-width:740px){
+  .layout{grid-template-columns:1fr}.wrap{width:92%}
+  .top{flex-wrap:wrap;padding:13px 0 6px;gap:8px}
+  .brand{font-size:19px}.brand svg{width:30px;height:31px}
+  .actions{gap:2px}button{font-size:13px;padding:7px 10px}
+  nav{display:grid;grid-template-columns:repeat(2,1fr);gap:1px 12px;margin-top:8px!important}
+  nav button{padding:9px 2px;font-size:14px;white-space:normal;text-align:left}
+  .intro{margin:17px 0 14px;align-items:start}#lead{font-size:13px}
+  .bar{padding-top:9px;padding-bottom:9px;min-height:48px}
+  #fields{padding-top:16px;padding-bottom:17px}
+  .big{gap:10px}.metrics small{font-size:12px}.metrics b{font-size:15px}
+  .row{gap:10px}.hint{margin-top:10px}
+}
+@media print{
+  @page{margin:12mm}
+  body{background:#fff;font-size:11pt}
+  .wrap{width:100%}.layout{display:block}
+  nav,.actions,.subtle,#svg,.pick label,.pick input,#message,details:not([open]){display:none}
+  .top,.bar,#readout,#fields,#notes{padding:7px 10px}.intro{margin:10px 0}
+  .row,.axis,.gridCase{margin-bottom:4px}
+  input:not([type=checkbox]),select{height:28px;margin-top:0;padding:2px;font-size:13px}
+  .separate,.equation,.hint,.pick{margin:4px 0;padding:3px}
+  .results{margin-top:10px;break-inside:avoid}
+  #plot svg{max-height:190px}footer{padding:8px}
+  .metrics{padding:7px}.big strong{font-size:22px}
+}
+
+</style>
+<!--
+MIT License
+
+Copyright (c) 2026 CFD Mesh Toolkit contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand">
+      <svg width="38" height="40" viewBox="0 0 42 44" fill="none" aria-hidden="true">
+        <path fill="#075848" d="M21 1 40 11.5V32L21 43 2 32V11.5Z"/>
+        <path fill="#49c49f" d="M21 1 40 11.5 21 22 2 11.5Z"/>
+        <path fill="#138373" d="M40 11.5V32L21 43V22Z"/>
+        <path stroke="#f5faf7" stroke-width="1.5" d="M2 11.5 21 22 40 11.5M21 22V43M11.5 6.3 30.5 16.8V37.5M30.5 6.3 11.5 16.8V37.5M2 21.7 21 32.5 40 21.7"/>
+      </svg>
+      <div>CFD Mesh Toolkit<small>v0.1.0</small></div>
+    </div>
+    <div class="actions"><button id="lang">English</button><button id="print"></button><button class="solid" id="excel"></button></div>
+  </div>
+  <nav class="wrap" id="nav" aria-label="Tools"></nav>
+</header>
+<main class="wrap">
+  <div class="intro"><div><h1 id="title"></h1><p id="lead"></p></div><button class="subtle" id="reset"></button></div>
+  <div class="layout">
+    <section class="inputs">
+      <div class="bar"><h2 id="inputsLabel"></h2><span id="type"></span></div>
+      <div id="fields"></div>
+    </section>
+    <section class="results" aria-live="polite" aria-atomic="true">
+      <div class="bar"><h2 id="resultsLabel"></h2><button id="svg"></button></div>
+      <div id="readout"></div>
+      <figure><div id="plot"></div><figcaption id="caption"></figcaption></figure>
+      <div id="notes"></div>
+    </section>
+  </div>
+  <details><summary id="methodTitle"></summary><div id="method"></div></details>
+  <div id="message" role="status"></div>
+</main>
+<footer class="wrap"><span id="privacy"></span><span>CFD Mesh Toolkit  /  MIT</span></footer>
+<noscript>This offline calculator needs JavaScript. 请在支持 JavaScript 的浏览器里打开。</noscript>
+<script>
+// Cell estimates for a single structured hexahedral block. Node counts include both ends.
+(function () {
+  'use strict';
+
+  const axes = [0, 1, 2];
+  const product = values => values.reduce((a, b) => a * b, 1);
+  const positive = value => Number.isSafeInteger(value) && value > 0;
+
+  function ratio(current, target, dimensions = 3) {
+    if (!positive(current) || !positive(target)) {
+      throw new RangeError('Current and target cell counts must be positive safe integers.');
+    }
+    if (!positive(dimensions) || dimensions > 3) {
+      throw new RangeError('The number of adjustable dimensions must be 1, 2 or 3.');
+    }
+    return Math.pow(target / current, 1 / dimensions);
+  }
+
+  function plan(nodes, target, locked = [false, false, false], multiples = [1, 1, 1]) {
+    if (![nodes, locked, multiples].every(a => Array.isArray(a) && a.length === 3)) {
+      throw new TypeError('Provide exactly three node counts, locks and interval multiples.');
+    }
+    if (axes.some(i => !positive(nodes[i]) || nodes[i] < 2)) {
+      throw new RangeError('Each axis must have at least 2 nodes, given as safe integers.');
+    }
+    if (axes.some(i => typeof locked[i] !== 'boolean')) {
+      throw new TypeError('Each lock must be true or false.');
+    }
+    if (axes.some(i => !positive(multiples[i]) || !positive(multiples[i] + 1))) {
+      throw new RangeError('Each interval multiple must be a positive integer with a safe node count.');
+    }
+
+    const original = nodes.map(n => n - 1);
+    const free = axes.filter(i => !locked[i]);
+    if (axes.some(i => locked[i] && original[i] % multiples[i] !== 0)) {
+      throw new RangeError('Locked intervals must satisfy the specified multiples.');
+    }
+    const current = product(original);
+    const scale = ratio(current, target, free.length);
+    const minimum = axes.map(i => locked[i] ? original[i] : multiples[i]);
+    if (!positive(product(minimum))) {
+      throw new RangeError('Minimum feasible cell count exceeds the safe integer range.');
+    }
+
+    // Clamp undersized directions to one step, then rescale the remaining directions.
+    const ideal = original.slice();
+    const remaining = free.slice();
+    while (remaining.length) {
+      const factor = Math.pow(target / product(ideal), 1 / remaining.length);
+      const small = remaining.find(i => original[i] * factor < multiples[i]);
+      if (small === undefined) {
+        for (const i of remaining) ideal[i] = original[i] * factor;
+        break;
+      }
+      ideal[small] = multiples[small];
+      remaining.splice(remaining.indexOf(small), 1);
+    }
+
+    // Examine nearby lattice points. For each possible last axis also try the
+    // two step counts bracketing the residual target after rounding the others.
+    let intervals = minimum;
+    let bestScore = Infinity;
+    const candidate = minimum.slice();
+    function search(order, depth, partial) {
+      if (depth === order.length) {
+        const stretch = free.map(i => candidate[i] / ideal[i]);
+        const spread = Math.log(Math.max(...stretch) / Math.min(...stretch));
+        const score = ((partial - target) / target) ** 2 + (spread / 4) ** 2;
+        if (score < bestScore) {
+          bestScore = score;
+          intervals = candidate.slice();
+        }
+        return;
+      }
+      const i = order[depth];
+      const step = multiples[i];
+      const k = Math.floor(ideal[i] / step);
+      const choices = new Set([k - 1, k, k + 1, k + 2]);
+      if (depth === order.length - 1) {
+        const residual = Math.floor(target / partial / step);
+        choices.add(residual);
+        choices.add(residual + 1);
+      }
+      for (const count of choices) {
+        const n = count * step;
+        if (n < 1 || !positive(n + 1) || !positive(partial * n)) continue;
+        candidate[i] = n;
+        search(order, depth + 1, partial * n);
+      }
+    }
+
+    if (target > product(minimum)) {
+      const fixed = product(axes.filter(i => locked[i]).map(i => original[i]));
+      for (const last of free) {
+        search([...free.filter(i => i !== last), last], 0, fixed);
+      }
+    }
+    const actual = product(intervals);
+    return {
+      nodes: intervals.map(n => n + 1), intervals, actual,
+      errorPct: 100 * (actual - target) / target, scale, current
+    };
+  }
+
+  const api = Object.freeze({ ratio, plan });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else globalThis.MeshCalc = api;
+})();
+
+</script>
+<script>
+// SI units. See docs/layers.md for the cell-centre convention and its limits.
+(function () {
+  'use strict';
+
+  function positive(name, value) {
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new RangeError(name + ' must be a positive, finite number.');
+    }
+    return value;
+  }
+
+  function calculate(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new TypeError('Expected an object with layer parameters.');
+    }
+    const { velocity, nu, length, yPlus, count, growth } = input;
+    positive('Velocity', velocity);
+    positive('Kinematic viscosity', nu);
+    positive('Length', length);
+    positive('Target y+', yPlus);
+    if (!Number.isSafeInteger(count) || count < 1) {
+      throw new RangeError('Layer count must be a positive safe integer.');
+    }
+    if (!Number.isFinite(growth) || growth < 1) {
+      throw new RangeError('Growth ratio must be a finite number of at least 1.');
+    }
+
+    const re = positive('Reynolds number', velocity * length / nu);
+    const estimate = input.cf == null || input.cf === '';
+    const cf = estimate ? 0.0592 * re ** (-0.2) : positive('Local Cf', input.cf);
+    const warnings = [];
+    const tolerance = 4 * Number.EPSILON;
+    if (estimate && (re < 5e5 * (1 - tolerance) || re > 1e7 * (1 + tolerance))) {
+      warnings.push('Re is outside the recommended range (5e5 to 1e7) for the turbulent flat-plate estimate. Supply a case-specific local Cf.');
+    }
+
+    const uTau = positive('Friction velocity', velocity * Math.sqrt(cf / 2));
+    const center = positive('Wall distance', yPlus * nu / uTau);
+    const first = positive('First layer height', 2 * center);
+    let last = first;
+    let total = count * first;
+    if (growth > 1 && count > 1) {
+      const logG = Math.log1p(growth - 1);
+      const exponent = (count - 1) * logG;
+      last = exponent < 709
+        ? first * Math.exp(exponent)
+        : Math.exp(Math.log(first) + exponent);
+      // Sum from the largest cell back towards the wall. This avoids g^n
+      // overflow and loss of precision in g^n - 1 when g is near unity.
+      total = last * (Math.expm1(-count * logG) / Math.expm1(-logG));
+    }
+    if (!Number.isFinite(total) || !Number.isFinite(last)) {
+      throw new RangeError('Layer thickness overflow. Reduce the layer count or growth ratio.');
+    }
+    return { re, cf, uTau, center, first, last, total, warnings };
+  }
+
+  const api = Object.freeze({ calculate });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else globalThis.Layers = api;
+})();
+
+</script>
+<script>
+// Richardson extrapolation and GCI for a systematically refined grid family.
+// The public API takes coarse-to-fine arrays. Subscripts follow fine = 1.
+(function () {
+  "use strict";
+
+  const TOL = 1e-12;
+  const SAFETY_FACTOR = 1.25;
+
+  // In a one-term model D(p) = (exp(bp) - 1) / (1 - exp(-ap)).
+  // This increases strictly on p > 0, with limit b/a at zero.
+  function findOrder(a, b, D) {
+    const target = Math.log(D);
+    if (target <= Math.log(b / a) + TOL) return null;
+
+    let low = 0;
+    let high = Math.log1p(D) / b; // At this point the numerator alone is D.
+    for (let i = 0; i < 90; i++) {
+      const p = (low + high) / 2;
+      if (p === low || p === high) break;
+      const predicted = Math.log(Math.expm1(b * p)) - Math.log(-Math.expm1(-a * p));
+      if (predicted < target) low = p;
+      else high = p;
+    }
+    return (low + high) / 2;
+  }
+
+  function analyze(counts, values, dimension = 3) {
+    if (!Array.isArray(counts) || counts.length !== 3 ||
+        !Array.isArray(values) || values.length !== 3) {
+      throw new TypeError("Supply three cell counts and three scalar values, coarse to fine.");
+    }
+    const [n3, n2, n1] = counts;
+    const [f3, f2, f1] = values;
+    if (![n3, n2, n1].every(Number.isSafeInteger) || !(0 < n3 && n3 < n2 && n2 < n1)) {
+      throw new RangeError("Cell counts must be positive, strictly increasing safe integers.");
+    }
+    if (![f3, f2, f1].every(Number.isFinite)) {
+      throw new TypeError("Scalar values must be finite numbers.");
+    }
+    if (![1, 2, 3].includes(dimension)) {
+      throw new RangeError("The number of refined dimensions must be 1, 2 or 3.");
+    }
+
+    const a = Math.log1p((n1 - n2) / n2) / dimension;
+    const b = Math.log1p((n2 - n3) / n3) / dimension;
+    const result = {
+      status: "degenerate",
+      r21: Math.exp(a), r32: Math.exp(b),
+      p: null, extrapolated: null,
+      gciFinePct: null, gciMediumPct: null, asymptoticRatio: null
+    };
+    const scale = Math.max(Math.abs(f3), Math.abs(f2), Math.abs(f1));
+    if (scale === 0 || Math.min(a, b) <= TOL) return result;
+
+    // Subtract before scaling to preserve small changes on large offsets.
+    // If subtraction overflows, subtract the scaled values instead.
+    function delta(x, y) {
+      const difference = x - y;
+      return Number.isFinite(difference) ? difference / scale : x / scale - y / scale;
+    }
+    const e21 = delta(f2, f1);
+    const e32 = delta(f3, f2);
+    if (Math.min(Math.abs(e21), Math.abs(e32)) <= TOL) return result;
+    if (Math.sign(e21) !== Math.sign(e32)) {
+      result.status = "oscillatory";
+      return result;
+    }
+
+    const p = findOrder(a, b, e32 / e21);
+    if (p === null) {
+      result.status = "nonconvergent";
+      return result;
+    }
+    const den21 = Math.expm1(a * p);
+    const den32 = Math.expm1(b * p);
+    if (!Number.isFinite(den21) || !Number.isFinite(den32)) return result;
+
+    const extrapolated = (f1 / scale - e21 / den21) * scale;
+    if (!Number.isFinite(extrapolated)) return result;
+    result.status = "ok";
+    result.p = p;
+    result.extrapolated = extrapolated;
+    function percent(diff, reference, denominator) {
+      const base = reference / scale;
+      if (Math.abs(base) <= TOL) return null;
+      const value = 100 * SAFETY_FACTOR * Math.abs(diff / base) / denominator;
+      return value > 0 && Number.isFinite(value) ? value : null;
+    }
+    result.gciFinePct = percent(e21, f1, den21);
+    result.gciMediumPct = percent(e32, f2, den32);
+    if (result.gciFinePct !== null && result.gciMediumPct !== null) {
+      result.asymptoticRatio = result.gciMediumPct / ((den21 + 1) * result.gciFinePct);
+    }
+    return result;
+  }
+
+  if (typeof module !== "undefined" && module.exports) module.exports = { analyze };
+  else globalThis.GCI = { analyze };
+})();
+
+</script>
+<script>
+// One local, numeric monitor table. See docs/table.md for accepted file layouts.
+(function () {
+  'use strict';
+
+  const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eEdD][+-]?\d+)?$/;
+  const invalidNumber = /^[+-]?(?:nan|inf(?:inity)?)$/i;
+  const marker = /^[ \t]*\[Data\][ \t]*$/gim;
+
+  function separator(line) {
+    // Commas and parentheses are common in quoted monitor names.
+    let quoted = false;
+    let comma = false;
+    let semicolon = false;
+    for (const ch of line) {
+      if (ch === '"') quoted = !quoted;
+      else if (!quoted) {
+        if (ch === '\t') return '\t';
+        if (ch === ';') semicolon = true;
+        if (ch === ',') comma = true;
+      }
+    }
+    return semicolon ? ';' : comma ? ',' : ' ';
+  }
+
+  function split(line, sep) {
+    const fields = [];
+    let token = '', quoted = false, closed = false;
+    for (let i = 0; i <= line.length; ++i) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === undefined) return null;
+        if (ch !== '"') token += ch;
+        else if (line[i + 1] === '"') { token += '"'; ++i; }
+        else { quoted = false; closed = true; }
+      } else if (ch === sep || ch === undefined || (sep === ' ' && ch === '\t')) {
+        if (sep !== ' ' || token || closed) fields.push(token.trim());
+        if (fields.length > 256) throw new RangeError('Maximum of 256 columns exceeded.');
+        token = '';
+        closed = false;
+      } else if (ch === '"' && !closed && !token.trim()) {
+        quoted = true;
+        token = '';
+      } else if (ch === '"' || (closed && ch !== ' ')) {
+        return null;
+      } else if (!closed) token += ch;
+    }
+    return fields;
+  }
+
+  function valueOfField(s) {
+    if (!decimal.test(s)) return NaN;
+    const x = Number(s.replace(/[dD]/, 'e'));
+    // A nonzero residual below the JS number range must not become a false zero.
+    return x === 0 && /[1-9]/.test(s.split(/[eEdD]/, 1)[0]) ? NaN : x;
+  }
+
+  function parse(text) {
+    if (typeof text !== 'string') throw new TypeError('Expected monitor data as text.');
+    if (text.length > 8 * 1024 * 1024) throw new RangeError('Maximum of 8,388,608 characters exceeded.');
+    text = text.replace(/^\uFEFF/, '');
+    const sections = text.matchAll(marker);
+    const first = sections.next().value;
+    if (first) {
+      if (!sections.next().done) throw new RangeError('Multiple [Data] sections. Import one table at a time.');
+      text = text.slice(first.index + first[0].length);
+    }
+    const rows = [];
+    let headers = null, sep = null, skipped = 0;
+    for (const [raw] of text.matchAll(/[^\r\n]+/g)) {
+      if (raw.length > 65536) throw new RangeError('Maximum line length of 65,536 exceeded.');
+      if (!raw.trim() || /^\s*(?:#|\/\/)/.test(raw)) continue;
+      // Keep leading and trailing tabs so missing TSV values stay missing.
+      let left = 0, right = raw.length;
+      while (raw[left] === ' ') ++left;
+      while (raw[right - 1] === ' ') --right;
+      let line = raw.slice(left, right);
+      if (line.startsWith('(') && line.endsWith(')')) line = line.slice(1, -1);
+      const delim = sep || separator(line);
+      const fields = split(line, delim);
+      if (!fields || !fields.length) { ++skipped; continue; }
+      const numbers = fields.map(valueOfField);
+      if (!headers && fields.every(s => s && !decimal.test(s) && !invalidNumber.test(s))) {
+        // Fluent .out files may start with one or more quoted titles.
+        if (fields.length === 1 && line.startsWith('"') && !first) continue;
+        headers = fields;
+        sep = delim;
+        continue;
+      }
+      if ((headers && fields.length !== headers.length) || !numbers.every(Number.isFinite)) {
+        ++skipped;
+        continue;
+      }
+      if (!headers) {
+        headers = fields.map((_, i) => 'Column ' + (i + 1));
+        sep = delim;
+      }
+      if (rows.length >= 100000) throw new RangeError('Maximum of 100,000 numeric rows exceeded.');
+      rows.push(numbers);
+    }
+    if (!rows.length) throw new RangeError('No complete numeric rows found. Check the table and delimiter.');
+    return { headers, rows, skipped };
+  }
+
+  function describe(rows, column, lastN = 20) {
+    if (!Array.isArray(rows) || !rows.length) throw new RangeError('Expected at least one numeric row.');
+    if (!Number.isSafeInteger(column) || column < 0) throw new RangeError('Select a valid column.');
+    if (!Number.isSafeInteger(lastN) || lastN < 1) throw new RangeError('Window size must be a positive integer.');
+    const count = Math.min(lastN, rows.length);
+    const start = rows.length - count;
+    let min = Infinity, max = -Infinity;
+    for (let i = start; i < rows.length; ++i) {
+      if (!Array.isArray(rows[i]) || !Number.isFinite(rows[i][column])) {
+        throw new RangeError('Selected column contains a missing or non-finite value.');
+      }
+      min = Math.min(min, rows[i][column]);
+      max = Math.max(max, rows[i][column]);
+    }
+    // Scale to prevent overflow and compensate for cancellation in the sum.
+    const peak = Math.max(Math.abs(min), Math.abs(max));
+    const scale = peak > Number.MAX_VALUE / (2 * count) ? peak : 1;
+    let sum = 0, tail = 0;
+    for (let i = start; i < rows.length; ++i) {
+      const x = rows[i][column] / scale;
+      const next = sum + x;
+      tail += Math.abs(sum) >= Math.abs(x) ? (sum - next) + x : (x - next) + sum;
+      sum = next;
+    }
+    const mean = Math.max(min, Math.min(max, ((sum + tail) / count) * scale));
+    return { min, max, mean, last: rows[rows.length - 1][column], count };
+  }
+
+  const api = Object.freeze({ parse, describe });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else globalThis.HistoryTable = api;
+})();
+
+</script>
+<script>
+// Standalone SVGs, with no DOM, external resources or document-global IDs.
+(function () {
+  'use strict';
+
+  const ink = '#086755', teal = '#049682', orange = '#e97940';
+  const coord = n => Number(n.toFixed(2));
+  const positiveInt = n => Number.isSafeInteger(n) && n > 0;
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
+  const escape = text => String(text ?? '')
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]/gu, '')
+    .replace(/[&<>"']/g, c => entities[c]);
+
+  function svg(title, body) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" font-family="Microsoft YaHei, Segoe UI, system-ui, sans-serif">
+<title>${escape(title)}</title>
+<rect width="640" height="300" fill="#fff"/>
+${body}
+</svg>`;
+  }
+
+  function path(d, color, width = 1, opacity = 1) {
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+
+  // Use the full text for export, but constrain very long labels to the plot margins.
+  function label(value, x, y, color, size, maxWidth, anchor = 'middle', turn = 0, weight = 500) {
+    const text = String(value ?? '');
+    const units = text.replace(/[^\x00-\x7f]/gu, 'XX').length;
+    const fit = units * size * 0.59 > maxWidth ? ` textLength="${maxWidth}" lengthAdjust="spacingAndGlyphs"` : '';
+    const transform = turn ? ` transform="rotate(${turn} ${x} ${y})"` : '';
+    return `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}"${fit}${transform}>${escape(text)}</text>`;
+  }
+
+  function block(intervals) {
+    if (!Array.isArray(intervals) || intervals.length !== 3 || ![0, 1, 2].every(i => positiveInt(intervals[i]))) {
+      throw new RangeError('Specify three positive integer interval counts.');
+    }
+    // A schematic, not a literal rendering of every cell. Adjacent faces
+    // share the same subdivisions to keep their grid lines continuous.
+    const meanLog = intervals.reduce((s, n) => s + Math.log(n), 0) / 3;
+    const divisions = intervals.map((n, i) => {
+      const relative = Math.exp(0.19 * (Math.log(n) - meanLog));
+      return Math.min(n, Math.round([25, 14, 11][i] * Math.max(0.55, Math.min(1.4, relative))));
+    });
+    const axes = [[311, -52], [-151, -59], [0, -115]];
+    function face(origin, a, b, fill, color) {
+      function point(u, v) {
+        return origin.map((o, i) => coord(o + axes[a][i] * u + axes[b][i] * v)).join(',');
+      }
+      const outline = `M${point(0, 0)}L${point(1, 0)}L${point(1, 1)}L${point(0, 1)}Z`;
+      let lines = '';
+      for (let i = 1; i < divisions[a]; i++) {
+        const t = i / divisions[a];
+        lines += `M${point(t, 0)}L${point(t, 1)}`;
+      }
+      for (let i = 1; i < divisions[b]; i++) {
+        const t = i / divisions[b];
+        lines += `M${point(0, t)}L${point(1, t)}`;
+      }
+      return `<path d="${outline}" fill="${fill}"/>` + (lines && path(lines, color, 0.95, 0.65)) + path(outline, ink, 1.7);
+    }
+    const [i, j, k] = intervals;
+    const body = face([213, 242], 1, 2, '#c7e9e0', ink)
+      + face([213, 242], 0, 2, '#e5f6f1', teal)
+      + face([213, 127], 0, 1, '#f4fbf9', teal)
+      + path('M216,258L527,206M215,253l2,10M526,201l2,10', ink, 1.4)
+      + path('M207,257L56,198M209,252l-4,10M58,193l-4,10', teal, 1.4)
+      + path('M541,190V75M536,190h10M536,75h10', orange, 1.4)
+      + label(`I · ${i}`, 376, 258, ink, 17, 262, 'middle', -9.49, 700)
+      + label(`J · ${j}`, 122, 253, teal, 17, 148, 'middle', 21.34, 700)
+      + label(`K · ${k}`, 569, 132.5, orange, 17, 180, 'middle', -90, 700);
+    return svg(`I × J × K · ${i} × ${j} × ${k}`, body);
+  }
+
+  function layers(count, growth) {
+    if (!positiveInt(count) || !Number.isFinite(growth) || growth < 1) {
+      throw new RangeError('Specify a positive layer count and a finite growth ratio of at least 1.');
+    }
+    // Map screen rows to the nearest geometric-series interface. Sampling
+    // in screen space bounds the work even when n is huge or growth^n overflows.
+    const logG = Math.log(growth);
+    const exponent = count * logG;
+    function fraction(i) {
+      if (growth === 1) return i / count;
+      return Math.exp((i - count) * logG) * Math.expm1(-i * logG) / Math.expm1(-exponent);
+    }
+    let rows = '', previous = 252;
+    for (let p = 1; p < 208; p++) {
+      const f = p / 208;
+      const level = growth === 1 ? f * count : exponent < 20
+        ? Math.log1p(f * Math.expm1(exponent)) / logG
+        : count + Math.log(f + (1 - f) * Math.exp(-exponent)) / logG;
+      const i = Math.round(level);
+      if (i <= 0 || i >= count) continue;
+      const y = coord(252 - 208 * fraction(i));
+      if (previous - y < 1.5 || y < 45.5) continue;
+      rows += `M50,${y}H590`;
+      previous = y;
+    }
+    let columns = '', hatching = '', arrows = '';
+    for (let x = 77; x < 590; x += 27) columns += `M${x},44V252`;
+    for (let x = 44; x < 591; x += 12) hatching += `M${x},267l11,-11`;
+    for (const x of [65, 249, 433]) arrows += `M${x},23h142m-10,-6l10,6l-10,6`;
+    const wallHeight = coord(fraction(1) * 208);
+    return svg(`${count} layers · ×${growth}`,
+      `<rect x="50" y="44" width="540" height="208" fill="#f2faf7"/>`
+      + `<rect x="50" y="${coord(252 - wallHeight)}" width="540" height="${wallHeight}" fill="${orange}" opacity="0.18"/>`
+      + path(columns, teal, 1.05, 0.49)
+      + (rows && path(rows, teal, 1.12, 0.8))
+      + path('M50,252V44H590V252', ink, 1.5)
+      + path(hatching, ink, 1.35, 0.55)
+      + path('M37,253H603', ink, 3.5)
+      + path('M50,251H590', orange, 2)
+      + path(arrows, ink, 2.4));
+  }
+
+  // Put round tick values inside the data range. Subtract before normalizing
+  // to retain small variations on large offsets; handle opposite-sign overflow.
+  function axis(values, start, end) {
+    let lo = Infinity, hi = -Infinity;
+    for (const value of values) {
+      if (!Number.isFinite(value)) throw new TypeError('Chart values must be finite numbers.');
+      lo = Math.min(lo, value);
+      hi = Math.max(hi, value);
+    }
+    const span = hi - lo;
+    function position(v) {
+      const t = span === 0 ? 0.5 : Number.isFinite(span)
+        ? (v - lo) / span : (v / 2 - lo / 2) / (hi / 2 - lo / 2);
+      return coord(start + (end - start) * (0.037 + 0.926 * t));
+    }
+    const ticks = [];
+    const unit = Math.pow(10, Math.floor(Math.log10(span / 5)));
+    if (unit > 0 && Number.isFinite(unit) && Math.abs(lo / unit) < 1e13) {
+      const step = unit * [1, 2, 2.5, 5, 10].find(x => x * unit >= span / 6);
+      const first = Math.ceil(lo / step - 1e-10);
+      const last = Math.floor(hi / step + 1e-10);
+      for (let i = first; i <= last; i++) ticks.push(Number((step * i).toPrecision(15)));
+    }
+    if (ticks.length === 0) ticks.push(...new Set([lo, hi]));
+    return { ticks, position };
+  }
+
+  // Preserve the original order and both x and y extrema of every bucket.
+  function sample(xs, ys) {
+    const n = xs.length;
+    if (n <= 520) return Array.from({ length: n }, (_, i) => i);
+    const indices = [0];
+    const width = Math.ceil((n - 2) / 128);
+    for (let i = 1; i < n - 1; i += width) {
+      let a = i, b = i, c = i, d = i;
+      for (let j = i + 1; j < Math.min(i + width, n - 1); j++) {
+        if (xs[j] < xs[a]) a = j;
+        if (xs[j] > xs[b]) b = j;
+        if (ys[j] < ys[c]) c = j;
+        if (ys[j] > ys[d]) d = j;
+      }
+      indices.push(...Array.from(new Set([a, b, c, d])).sort((x, y) => x - y));
+    }
+    indices.push(n - 1);
+    return indices;
+  }
+
+  function line(xs, ys, xLabel, yLabel) {
+    if (!Array.isArray(xs) || !Array.isArray(ys) || !xs.length || xs.length !== ys.length) {
+      throw new RangeError('Supply two nonempty series with matching lengths.');
+    }
+    const x = axis(xs, 88, 611), y = axis(ys, 237, 19);
+    const tickLabel = value => Math.abs(value) >= 1e7 ? value.toExponential().replace('e+', 'e') : String(value);
+    let grid = '', labels = '';
+    for (const v of x.ticks) {
+      const px = x.position(v);
+      grid += `M${px},19V237`;
+      labels += label(tickLabel(v), px, 258, '#46675f', 12, 75);
+    }
+    for (const v of y.ticks) {
+      const py = y.position(v);
+      grid += `M88,${py}H611`;
+      labels += label(tickLabel(v), 78, coord(py + 4), '#46675f', 12, 50, 'end');
+    }
+    const points = sample(xs, ys).map(i => [x.position(xs[i]), y.position(ys[i])]);
+    const curve = 'M' + points.join('L');
+    const baseline = `L${points[points.length - 1][0]},237L${points[0][0]},237Z`;
+    const markers = points.length > 16 ? '' : points.map(([px, py], i) =>
+      `<circle cx="${px}" cy="${py}" r="${points.length <= 4 ? 6.4 : 4.5}" fill="${i === points.length - 1 ? orange : teal}" stroke="#fff" stroke-width="2.5"/>`).join('');
+    return svg(`${yLabel ?? ''} / ${xLabel ?? ''}`,
+      path(grid, '#dceae5') + path('M88,19V237H611', '#91b8af', 1.3) + labels
+      + label(xLabel, 349.5, 286, ink, 14, 503, 'middle', 0, 650)
+      + label(yLabel, 18, 128, ink, 14, 232, 'middle', -90, 650)
+      + `<path d="${curve}${baseline}" fill="${teal}" fill-opacity="0.115"/>`
+      + path(curve, ink, 2.9) + markers);
+  }
+
+  const api = Object.freeze({ block, layers, line });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else globalThis.Plots = api;
+})();
+
+</script>
+<script>
+// Minimal SpreadsheetML writer. All user text is inline, including leading "=".
+(function () {
+  'use strict';
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const pkg = 'http://schemas.openxmlformats.org/package/2006';
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
+  const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+  function escape(value) {
+    return value.replace(/_x[0-9a-f]{4}_/gi, token => '_x005F_' + token.slice(1))
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/gu, '\uFFFD')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/\r/g, '&#13;');
+  }
+
+  function column(index) {
+    let name = '';
+    for (let i = index + 1; i > 0; i = Math.floor((i - 1) / 26)) {
+      name = String.fromCharCode(65 + (i - 1) % 26) + name;
+    }
+    return name;
+  }
+
+  function worksheet(rows) {
+    if (!Array.isArray(rows) || rows.length > 1048576) throw new RangeError('Invalid worksheet rows.');
+    const widths = [];
+    const data = rows.map((row, r) => {
+      if (!Array.isArray(row) || row.length > 16384) throw new RangeError('Invalid worksheet columns.');
+      const cells = row.map((value, c) => {
+        const coord = column(c) + (r + 1);
+        const start = `<c r="${coord}"${r === 0 ? ' s="1"' : ''}`;
+        if (value == null || value === '') return start + '/>';
+        const text = String(value);
+        if (text.length > 32767) throw new RangeError('Text too long at ' + coord);
+        const width = text.replace(/[^\x00-\x7F]/gu, 'xx').length + 3;
+        widths[c] = Math.max(widths[c] || 14, Math.min(width, 56));
+        if (typeof value === 'number') {
+          if (!Number.isFinite(value)) throw new RangeError('Invalid number at ' + coord);
+          return start + `><v>${value}</v></c>`;
+        }
+        return start + ` t="inlineStr"><is><t xml:space="preserve">${escape(text)}</t></is></c>`;
+      });
+      return `<row r="${r + 1}">${cells.join('')}</row>`;
+    });
+    const cols = widths.map((width, c) =>
+      `<col min="${c + 1}" max="${c + 1}" width="${width}" customWidth="1"/>`).join('');
+    return `<worksheet xmlns="${main}">
+      <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+      ${cols ? '<cols>' + cols + '</cols>' : ''}
+      <sheetData>${data.join('')}</sheetData>
+    </worksheet>`;
+  }
+
+  const styles = `<styleSheet xmlns="${main}">
+    <fonts count="2">
+      <font><sz val="11"/><name val="Calibri"/></font>
+      <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    </fonts>
+    <fills count="3">
+      <fill><patternFill patternType="none"/></fill>
+      <fill><patternFill patternType="gray125"/></fill>
+      <fill><patternFill patternType="solid"><fgColor rgb="FF115544"/><bgColor indexed="64"/></patternFill></fill>
+    </fills>
+    <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+    <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+    <cellXfs count="2">
+      <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+      <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+    </cellXfs>
+    <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+  </styleSheet>`;
+
+  function write(sheets) {
+    if (!Array.isArray(sheets) || !sheets.length || sheets.length > 65529) {
+      throw new RangeError('Expected a non-empty array of sheets within ZIP32 limits.');
+    }
+    const names = new Set();
+    const files = {};
+    let entries = '';
+    let rels = `<Relationship Id="style" Type="${office}/styles" Target="styles.xml"/>`;
+    let types = `<Override PartName="/xl/workbook.xml" ContentType="${mime}.sheet.main+xml"/>
+      <Override PartName="/xl/styles.xml" ContentType="${mime}.styles+xml"/>`;
+    for (const { name, rows } of sheets) {
+      if (typeof name !== 'string' || !name.trim() || name.length > 31 ||
+          /[\\/?*:[\]\x00-\x1F\uFFFE\uFFFF\uD800-\uDFFF]|^'|'$/u.test(name) ||
+          names.has(name.toUpperCase())) {
+        throw new RangeError('Sheet names must be valid, unique Excel names of 1 to 31 characters.');
+      }
+      names.add(name.toUpperCase());
+      const id = names.size;
+      const target = `worksheets/sheet${id}.xml`;
+      entries += `<sheet name="${escape(name)}" sheetId="${id}" r:id="rId${id}"/>`;
+      rels += `<Relationship Id="rId${id}" Type="${office}/worksheet" Target="${target}"/>`;
+      types += `<Override PartName="/xl/${target}" ContentType="${mime}.worksheet+xml"/>`;
+      files['xl/' + target] = worksheet(rows);
+    }
+    files['[Content_Types].xml'] = `<Types xmlns="${pkg}/content-types">
+      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+      <Default Extension="xml" ContentType="application/xml"/>${types}</Types>`;
+    files['_rels/.rels'] = `<Relationships xmlns="${pkg}/relationships">
+      <Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+    files['xl/workbook.xml'] = `<workbook xmlns="${main}" xmlns:r="${office}">
+      <bookViews><workbookView/></bookViews><sheets>${entries}</sheets></workbook>`;
+    files['xl/_rels/workbook.xml.rels'] = `<Relationships xmlns="${pkg}/relationships">${rels}</Relationships>`;
+    files['xl/styles.xml'] = styles;
+    return zip(files);
+  }
+
+  // ZIP32 STORE, fixed 1980-01-01 timestamp for reproducible downloads.
+  const crcTable = Uint32Array.from({ length: 256 }, (_, c) => {
+    for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+    return c;
+  });
+
+  function zip(files) {
+    const encoder = new TextEncoder();
+    const parts = Object.entries(files).map(([path, xml]) => ({
+      name: encoder.encode(path), data: encoder.encode(declaration + xml)
+    }));
+    const size = parts.reduce((n, p) => n + 76 + 2 * p.name.length + p.data.length, 22);
+    if (size >= 0xffffffff) throw new RangeError('Workbook exceeds ZIP32 limits.');
+    const bytes = new Uint8Array(size);
+    const view = new DataView(bytes.buffer);
+    let at = 0;
+    function u16(n) { view.setUint16(at, n, true); at += 2; }
+    function u32(n) { view.setUint32(at, n, true); at += 4; }
+    function append(data) { bytes.set(data, at); at += data.length; }
+    function header(p) {
+      u16(20); u16(0); u16(0); u16(0); u16(33);
+      u32(p.crc); u32(p.data.length); u32(p.data.length); u16(p.name.length); u16(0);
+    }
+    for (const p of parts) {
+      let crc = -1;
+      for (const b of p.data) crc = (crc >>> 8) ^ crcTable[(crc ^ b) & 255];
+      p.crc = ~crc;
+      p.offset = at;
+      u32(0x04034b50); header(p); append(p.name); append(p.data);
+    }
+    const start = at;
+    for (const p of parts) {
+      u32(0x02014b50); u16(20); header(p);
+      u16(0); u16(0); u16(0); u32(0); u32(p.offset); append(p.name);
+    }
+    const length = at - start;
+    u32(0x06054b50); u16(0); u16(0); u16(parts.length); u16(parts.length);
+    u32(length); u32(start); u16(0);
+    return bytes;
+  }
+
+  const api = Object.freeze({ write });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else globalThis.Workbook = api;
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  const fmt = (v, digits=6) => {
+    if (v == null || !Number.isFinite(v)) return '—';
+    if (Number.isSafeInteger(v)) return v.toLocaleString('en-US');
+    return Number(v.toPrecision(digits)).toString();
+  };
+  const pct = v => v == null ? '—' : fmt(v,5) + '%';
+  const axes = ['I','J','K'];
+  const defaults = [
+    {n0:101,n1:101,n2:38,m0:1,m1:1,m2:1,l0:false,l1:false,l2:false,target:1100000,current:370000,d:3,mode:0},
+    {velocity:30,length:1,nu:0.000015,yPlus:1,count:20,growth:1.18,cf:''},
+    {c0:10000,c1:40000,c2:160000,v0:0.96178,v1:0.96854,v2:0.97050,d:2},
+    {file:0,xc:0,yc:1,window:20}
+  ];
+  const state = defaults.map(item => ({...item}));
+  const example = () => ({headers:['Iteration','Pressure (Pa)'], skipped:0, rows:Array.from({length:150}, (_,i)=>
+    [i+1,Number((101325+300*Math.exp(-i/31)*Math.cos(i/6)).toFixed(4))])});
+  let tables=[example()], importId=0;
+  let active=0, english=/^en/i.test(navigator.language), report=null;
+  const t = (cn,en) => english ? en : cn;
+  const names = () => [t('网格规划','Mesh planning'),t('边界层','Wall layers'),t('网格收敛','Convergence'),t('监测数据','Monitors')];
+  const icons = [
+    'M12 2 22 7.5V17L12 22 2 17V7.5ZM2 7.5 12 13 22 7.5M12 13V22M7 5 17 10V19M17 5 7 10V19',
+    'M2 8 12 3 22 8 12 13ZM2 12 12 17 22 12M2 16 12 21 22 16',
+    'M3 3V21H22M6 6 12 14 17 16 22 16M6 18H22',
+    'M2 12H6L9 4 13 20 16 9 18 12H22'
+  ];
+  function draw() {
+    document.documentElement.lang=english?'en':'zh-CN';
+    $('lang').textContent=t('English','简体中文');
+    $('excel').textContent=t('导出 Excel','Export Excel');
+    $('print').textContent=t('打印 / PDF','Print / PDF');
+    $('reset').textContent=t('↺  恢复示例','↺  Reset example');
+    $('inputsLabel').textContent=t('输入参数','Inputs');
+    $('resultsLabel').textContent=t('计算结果','Results');
+    $('svg').textContent=t('下载图表 ↓','Save SVG ↓');
+    $('methodTitle').textContent=t('计算方法与使用限制','Method and limitations');
+    $('privacy').textContent=t('本地运算 · 数据仅保留在当前页面，关闭后清除','Local calculations · Inputs are cleared when you close the page');
+    $('nav').innerHTML=names().map((n,i)=>`<button aria-current="${active===i}" data-index="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[i]}"/></svg>${n}</button>`).join('');
+    $('title').textContent=[t('按目标单元数调整节点','Plan a mesh by cell count'),t('估算首层高度','Estimate first-layer height'),t('三网格收敛分析','Three-grid convergence study'),t('查看求解器监测曲线','Inspect monitor histories')][active];
+    $('lead').textContent=[
+      t('给定一个结构化六面体块，计算各方向的建议节点数。','Find node counts for a single structured hexahedral block.'),
+      t('根据目标 y⁺ 估算离壁距离，并计算等比增长的棱柱层厚度。','Estimate wall spacing from a target y⁺ and size a geometric layer stack.'),
+      t('按粗、中、细的顺序输入同一物理量，计算观察阶数和网格收敛指数。','Enter the same quantity on coarse, medium and fine grids to estimate order and GCI.'),
+      t('读取本地数值表，比较各文件末段的变化范围与均值。','Plot local numeric tables and compare their final sampling windows.')
+    ][active];
+    $('type').textContent=[t('结构化网格','Structured'),t('国际单位制','SI units'),'GCI · Fₛ = 1.25','CSV / TSV / OUT'][active];
+    $('method').textContent=[
+      t('每个方向的区间数等于节点数减 1。未锁定方向先按 (目标单元数 / 当前单元数) 的 1/d 次幂等比例调整区间数，d 为自由方向数。再搜索附近满足整倍数约束的组合，同时考虑总量偏差和各方向的比例偏差。结果为局部折中。多块网格请用总量估算作初值，按共边约束逐块复核，最后检查预网格与质量。','Intervals equal nodes minus one. Free directions are scaled by (target / current)^(1/d), where d is the number of free axes. A local search balances relative cell error and directional distortion subject to integer multiples. For multiple blocks use the ratio as a first estimate, enforce shared edges and inspect pre-mesh counts and quality.'),
+      t('默认采用光滑、不可压、零压梯度湍流平板局部估算 Cƒ = 0.0592 Reₓ⁻⁰·²。摩擦速度 uτ = U√(Cƒ/2)，求解点离壁距离 y = y⁺ν/uτ。若单元中心在半高处，首层厚度为 2y。CFX 的标准 Yplus 用首节点距离 y；表中层厚和总厚度按单元中心在半高处计算。弯道、粗糙壁或分离区请提供局部 Cƒ，并在求解后检查实际 y⁺。','Default local smooth, incompressible, zero-pressure-gradient turbulent plate estimate Cƒ = 0.0592 Reₓ⁻⁰·². uτ = U√(Cƒ/2), y = y⁺ν/uτ. CFX standard Yplus uses the first off-wall node at y. Layer heights assume a cell centre at half-height, giving 2y. Provide local Cƒ for other flows and verify actual y⁺ after solving.'),
+      t('假设同一计算域内进行系统加密，特征尺寸 h ∝ N^(−1/d)，细网格为 1。对单项幂律模型求正阶 p，用 Richardson 外推及 1.25 的安全系数估计 GCI。先控制时间、迭代和采样误差。渐近比接近 1 不能单独证明网格无关。默认值来自 NASA Glenn 的压力恢复算例，单元数为复现加密比而设。','Assumes systematic refinement on a fixed domain, h ∝ N^(−1/d), finest grid numbered 1. A positive order is fitted to a one-term power law, then Richardson extrapolation and a 1.25 safety factor give GCI. Control time, sampling and iteration errors. A ratio near 1 alone does not demonstrate independence. The NASA Glenn pressure-recovery example uses illustrative counts reproducing the spacing ratios.'),
+      t('每个文件只读一张表。支持 UTF-8、点号小数的纯数值表，以及含单个 [Data] 区的 CFX CSV 和常见 Fluent 报告文件。每批最多 8 个文件，共 8 MiB。每表最多 10 万行、256 列。横轴按原始行序连接。摘要使用末窗内有效行，不代表已收敛。批量结果请核对各表的列名、物理含义和单位。','One UTF-8 numeric table per file, decimal point, including single-section CFX [Data] CSV and common Fluent report files. Up to 8 files, 8 MiB total, 100,000 rows and 256 columns per table. Line order follows file order. Tail statistics alone cannot establish convergence. Check column meanings and units across files.')
+    ][active];
+    fields(); recalc();
+  }
+  const s=()=>state[active];
+  const field=(key,label,placeholder='')=>`<label>${esc(label)}<input type="number" step="any" id="${key}" value="${esc(s()[key])}" placeholder="${esc(placeholder)}"></label>`;
+  const cell=(key,label)=>`<input type="number" step="any" id="${key}" aria-label="${esc(label)}" value="${esc(s()[key])}">`;
+  const select=(key,label,items,start=0)=>`<label>${label}<select id="${key}">${items.map((name,i)=>`<option value="${i+start}" ${Number(s()[key])===i+start?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+  const row=(...els)=>`<div class="row">${els.join('')}</div>`;
+  const hint=text=>`<p class="hint">${esc(text)}</p>`;
+  const dims=()=>select('d',t('加密方向数','Refined directions'),['1D','2D','3D'],1);
+  function fields(){
+    let content='';
+    if(active===0){
+      const nodes=t('原节点数','Nodes'), multiple=t('区间倍数','Multiple'), lock=t('锁定','Lock');
+      content=row(select('mode',t('已知条件','Available inputs'),[t('三个方向的节点数','Node counts by axis'),t('只有总单元数','Total cell count only')]));
+      if(+s().mode===0){
+        content+=`<div class="axis head"><span></span><span>${nodes}</span><span>${multiple}</span><span>${lock}</span></div>`+
+          axes.map((a,i)=>`<div class="axis"><b>${a}</b>${cell('n'+i,a+' '+nodes)}${cell('m'+i,a+' '+multiple)}<input type="checkbox" id="l${i}" aria-label="${lock+' '+a}" ${s()['l'+i]?'checked':''}></div>`).join('')+
+          hint(t('节点含两端。区间倍数填 2 时，建议节点数为奇数。锁定后该方向保持原值。','Nodes include both ends. Multiples of 2 give odd node counts. Lock an axis to preserve its spacing count.'));
+      }else content+=row(field('current',t('当前单元数','Current cells')),dims());
+      content+=`<div class="separate">${field('target',t('目标单元数','Target cells'))}</div><div class="equation" id="live"></div>`;
+    }else if(active===1){
+      content=row(field('velocity',t('来流速度 U (m/s)','Velocity U (m/s)')),field('length',t('流向距离 x (m)','Distance x (m)')))+
+        row(field('nu',t('运动黏度 ν (m²/s)','Kinematic ν (m²/s)')),field('yPlus',t('目标 y⁺','Target y⁺')))+
+        row(field('count',t('层数','Layer count')),field('growth',t('增长比','Growth ratio')))+
+        field('cf',t('局部摩擦系数 Cƒ（选填）','Local Cƒ (optional)'),t('留空使用湍流平板估算','Auto · turbulent flat plate'))+
+        hint(t('默认关系适用于光滑平板。输入自定义 Cƒ 时，流向距离只用于计算 Reₓ。','Smooth flat plate by default. With a custom Cƒ, distance only affects Reₓ.'));
+    }else if(active===2){
+      const cn=t('单元数','Cells'),v=t('物理量 φ','Scalar φ');
+      content=row(dims())+`<div class="gridCase hint"><span>${t('网格','Grid')}</span><span>${cn}</span><span>${v}</span></div>`+
+      [t('粗','Coarse'),t('中','Medium'),t('细','Fine')].map((name,i)=>`<div class="gridCase"><span>${name} · ${3-i}</span>${cell('c'+i,name+' '+cn)}${cell('v'+i,name+' '+v)}</div>`).join('')+
+      hint(t('示例复现 NASA Glenn 算例的压力恢复系数及加密比。请按实际加密维数选择 2D 或 3D。','Example based on NASA Glenn pressure recovery. Use the actual number of refined dimensions.'));
+    }else{
+      const table=tables[+s().file];
+      const list=table.headers;
+      content=`<div class="pick"><label class="file" for="upload">${t('选择本地文件','Choose local files')}</label><input type="file" id="upload" accept=".csv,.tsv,.txt,.out,.dat" multiple><span class="hint">${t('支持多选 · 总计最多 8 MiB','Multi-select · 8 MiB total')}</span></div>`+
+        row(select('file',t('当前文件','Selected file'),tables.map(tb=>tb.name||t('内置示例 · 合成数据','Example · synthetic data'))))+
+        row(select('xc',t('横轴','X column'),[t('行号','Row index'),...list],-1),select('yc',t('纵轴','Y column'),list))+
+        field('window',t('末段统计行数','Tail window (rows)'))+hint(t('Excel 会按当前纵轴列名汇总其他文件，列名缺失或重复时标记为不可比较。','Excel compares files by Y column name. Missing or duplicate matches are flagged.'));
+    }
+    $('fields').innerHTML=content;
+  }
+  function value(key){
+    const n=Number(s()[key]);
+    if(s()[key]===''||!Number.isFinite(n))throw Error(t('请补全输入并使用有限数值。','Complete all required numeric fields.'));
+    return n;
+  }
+  const triple=key=>axes.map((_,i)=>value(key+i));
+  const big=(k,v,k2,v2)=>`<div class="big"><div><small>${esc(k)}</small><strong>${esc(v)}</strong></div><div class="delta"><small>${esc(k2)}</small><strong>${esc(v2)}</strong></div></div>`;
+  const metrics=arr=>`<div class="metrics">${arr.map(([key,val])=>`<div><small>${esc(key)}</small><b>${esc(val)}</b></div>`).join('')}</div>`;
+  function mesh(){
+    const target=value('target');
+    if(+s().mode){
+      const current=value('current'),d=value('d'),r=MeshCalc.ratio(current,target,d);
+      $('live').textContent=`(${fmt(target)} / ${fmt(current)}) ^ (1/${d})`;
+      return {html:big(t('区间缩放因子','Interval multiplier'),fmt(r,7)+' ×',t('总量倍率','Total ratio'),fmt(target/current)+' ×')+
+        metrics([11,51,101].map(n=>[t('原 '+n+' 个节点',n+' nodes'),Math.max(1,Math.round((n-1)*r))+1])),
+        caption:t('示例按原节点数 11、51、101 分别换算。','Examples convert 11, 51 and 101 nodes independently.'),
+        notes:t('新节点数 ≈ round((原节点数 − 1) × 缩放因子) + 1。只对自由方向使用，无法由总量唯一反推出各方向节点数。','New nodes ≈ round((old nodes − 1) × factor) + 1. Apply on free axes only. Totals alone do not specify unique node counts.'),
+        rows:[['Current cells',current],['Target cells',target],['Free directions',d],['Interval multiplier',r]]};
+    }
+    const nodes=triple('n'),m=triple('m'),locks=axes.map((_,i)=>s()['l'+i]);
+    if(locks.every(Boolean))throw Error(t('请至少保留一个可调整方向。','Unlock at least one axis.'));
+    if(locks.some((v,i)=>v&&(nodes[i]-1)%m[i]!==0))throw Error(t('已锁定方向的区间数须为所填倍数的整数倍。','Locked intervals must satisfy the requested multiples.'));
+    const a=MeshCalc.plan(nodes,target,locks,m);
+    $('live').textContent=t('当前单元数 ','Current cells  ')+nodes.map(n=>n-1).join(' × ')+' = '+fmt(a.current);
+    return {html:big(t('调整后单元数','Planned cells'),fmt(a.actual),t('相对目标偏差','Target deviation'),(a.errorPct>0?'+':'')+pct(a.errorPct))+
+      metrics(axes.map((ax,i)=>[ax+t(' 方向节点',' nodes'),nodes[i]+' → '+a.nodes[i]])),
+      plot:Plots.block(a.intervals),
+      caption:t('图中标注区间数，网格线已抽稀显示。','Labels show interval counts. Displayed grid lines are thinned.'),
+      notes:t('自由方向区间缩放因子约为 ','Free-axis interval factor ≈ ')+fmt(a.scale)+' ×'+t('。取整后与目标相差 ',' · Absolute difference of ')+fmt(Math.abs(a.actual-target))+t(' 个单元。请在网格软件中复核质量。',' cells. Verify the mesh quality in your solver.'),
+      warning: Math.abs(a.errorPct)>2?t('偏差超过 2%，可以尝试放宽倍数或解除锁定。','Deviation exceeds 2%. Consider relaxing multiples or locks.'):'',
+      rows:[['Current cells',a.current],['Target cells',target],['Planned cells',a.actual],['Target deviation (%)',a.errorPct],['Free-axis factor',a.scale],...axes.flatMap((ax,i)=>[['Original nodes '+ax,nodes[i]],['Multiple '+ax,m[i]],['Locked '+ax,locks[i]?'Yes':'No'],['New nodes '+ax,a.nodes[i]],['Intervals '+ax,a.intervals[i]]])]};
+  }
+  function layers(){
+    const input=Object.fromEntries(Object.keys(s()).map(k=>[k,k==='cf'&&s().cf===''?null:value(k)]));
+    const a=Layers.calculate(input);
+    const microns=n=>fmt(n*1e6,5)+' μm';
+    const mm=n=>fmt(n*1e3,5)+' mm';
+    if(!Number.isFinite(a.total*1e6))throw Error(t('厚度超出显示范围。','Layer height out of display range.'));
+    return {html:big(t('首个求解点离壁距离','First point distance'),microns(a.center),t('首层单元厚度','First cell height'),microns(a.first))+
+      metrics([[t('末层厚度','Last layer'),mm(a.last)],[t('总厚度','Stack height'),mm(a.total)],['Reₓ',fmt(a.re,5)],['Cƒ',fmt(a.cf,5)],['uτ',fmt(a.uTau,5)+' m/s'],[t('增长比','Growth'),input.growth]]),
+      plot:Plots.layers(input.count,input.growth),caption:t('棱柱层示意 · 近壁细线可能合并显示','Layer schematic · Dense lines may merge'),
+      notes:t('CFX 标准 Yplus 使用首节点距离。首层厚度和总厚度按首个单元中心位于半高处估算。','CFX standard Yplus uses the first node distance. Stack heights assume a first cell centred at half-height.'),
+      warning:a.warnings.length?t('Reₓ 超出默认估算建议的 5×10⁵ 至 10⁷ 范围，建议输入局部 Cƒ。',a.warnings[0]):'',
+      rows:[['Velocity (m/s)',input.velocity],['Length (m)',input.length],['Kinematic viscosity (m²/s)',input.nu],['Target y+',input.yPlus],['Count',input.count],['Growth',input.growth],['Cf source',input.cf==null?'Plate estimate':'User input'],['Re',a.re],['Cf',a.cf],['uTau (m/s)',a.uTau],['First point (m)',a.center],['First cell (m)',a.first],['Last cell (m)',a.last],['Total (m)',a.total]]};
+  }
+  function convergence(){
+    const counts=triple('c'),v=triple('v'),d=value('d');
+    if(!(counts[0]>0&&counts[0]<counts[1]&&counts[1]<counts[2]))throw Error(t('请按粗、中、细输入严格递增的正单元数。','Use positive cell counts in increasing order.'));
+    const a=GCI.analyze(counts,v,d);
+    const notes={
+      ok:t('在单项幂律假设下得到正的观察阶数。还需检查迭代误差及网格加密方式。','Positive order under a power-law model. Check iteration errors and the refinement pattern.'),
+      oscillatory:t('变化方向发生反转。请增加网格级数并核查解的稳定性。','Oscillatory sequence. Add more levels and inspect solution stability.'),
+      degenerate:t('数值差异过小或超出计算范围，无法可靠估计阶数。','Differences are too small or out of range for a reliable order.'),
+      nonconvergent:t('当前数据无法拟合正阶收敛模型，请核对各级网格和物理量。','No positive order fits. Check grid levels and scalar values.')
+    };
+    const w=[];
+    if(Math.min(a.r21,a.r32)<1.1)w.push(t('存在小于 1.1 的加密比，结果对噪声敏感。','A refinement ratio is below 1.1. Results may be noise-sensitive.'));
+    if(a.status==='ok'&&(a.gciFinePct==null||a.gciMediumPct==null))w.push(t('参考值过小，部分相对指标不可用。','Relative metrics unavailable near a zero reference.'));
+    return {html:big(t('细网格 GCI','Fine-grid GCI'),pct(a.gciFinePct),t('外推值','Extrapolated'),fmt(a.extrapolated,8))+
+      metrics([['r₂₁ / r₃₂',fmt(a.r21,4)+' / '+fmt(a.r32,4)],[t('观察阶数 p','Order p'),fmt(a.p)],[t('中网格 GCI','Medium GCI'),pct(a.gciMediumPct)]]),
+      plot:Plots.line(counts,v,t('单元数','Cells'),'φ'),caption:t('渐近比 ','Asymptotic ratio ')+fmt(a.asymptoticRatio),
+      notes:notes[a.status],warning:w.join(' '),
+      rows:[['Dimensions',d],...counts.flatMap((n,i)=>[['N'+(3-i),n],['φ'+(3-i),v[i]]]),...Object.entries(a)]};
+  }
+  function monitor(){
+    const curr=tables[value('file')],x=value('xc'),y=value('yc'),n=value('window');
+    const a=HistoryTable.describe(curr.rows,y,n),label=curr.headers[y];
+    const tab=[['File','Y','Rows','Skipped','Tail N','Min','Mean','Max','Last','Status']];
+    for(const item of tables){
+      const id=item.headers.indexOf(label);
+      const prefix=[item.name||'Synthetic',label,item.rows.length,item.skipped];
+      if(id<0||id!==item.headers.lastIndexOf(label)) tab.push([...prefix,null,null,null,null,null,'Missing or ambiguous column']);
+      else {
+        const z=HistoryTable.describe(item.rows,id,n);
+        tab.push([...prefix,z.count,z.min,z.mean,z.max,z.last,'OK']);
+      }
+    }
+    const xs=curr.rows.map((r,i)=>x===-1?i+1:r[x]),ys=curr.rows.map(r=>r[y]);
+    const xl=x===-1?t('行号','Index'):curr.headers[x];
+    return {html:big(t('末段均值','Tail mean'),fmt(a.mean,9),t('最新值','Last value'),fmt(a.last,9))+
+      metrics([[t('最小值','Minimum'),fmt(a.min,8)],[t('最大值','Maximum'),fmt(a.max,8)],[t('末段 / 总行数','Window / total'),a.count+' / '+curr.rows.length]]),
+      plot:Plots.line(xs,ys,xl,label),caption:t('全表曲线 · 统计范围为末 ','Full history · Statistics use the last ')+a.count+t(' 行',' rows'),
+      notes:t('已载入 ','Loaded ')+tables.length+t(' 张表。Excel 包含批量摘要和当前表的两列绘图数据。',' table(s). Excel includes a batch summary and the selected plot data.'),
+      warning:curr.skipped?t('当前表跳过了 ','Skipped ')+curr.skipped+t(' 行不完整或非数值记录，请核对原始文件。',' incomplete or nonnumeric rows. Check the original file.'):'',
+      rows:[['Source',curr.name||'Synthetic'],['X',xl],['Y',label],['Tail N',a.count],['Tail mean',a.mean],['Last',a.last],['Tail min',a.min],['Tail max',a.max]],
+      sheets:[{name:'Batch',rows:tab},{name:'Series',rows:[[xl,label],...xs.map((v,i)=>[v,ys[i]])]}]};
+  }
+  function recalc(failure=null){
+    report=null;
+    $('message').textContent='';
+    if($('live'))$('live').textContent='';
+    try{
+      if(failure)throw failure;
+      const a=[mesh,layers,convergence,monitor][active]();
+      $('readout').innerHTML=a.html;
+      $('plot').innerHTML=a.plot||'';
+      $('caption').textContent=a.caption;
+      $('notes').innerHTML=esc(a.notes)+(a.warning?`<div class="notice">${esc(a.warning)}</div>`:'');
+      report=a;
+    }catch(err){
+      const message=english||/[\u4e00-\u9fff]/.test(err.message)?err.message:'请检查数值、单位和输入范围。'+err.message;
+      $('readout').innerHTML=`<div class="error" role="alert">${esc(message)}</div>`;
+      $('plot').innerHTML='';
+      $('notes').innerHTML='';
+      $('caption').textContent='';
+    }
+    $('excel').disabled=$('print').disabled=!report;
+    $('svg').disabled=!report?.plot;
+    $('svg').hidden=!report?.plot;
+  }
+  function changeTable(){
+    const table=tables[+s().file];
+    s().xc=table.headers.length===1?-1:0;
+    s().yc=table.headers.length===1?0:1;
+  }
+  $('fields').addEventListener('input',event=>{
+    const el=event.target;
+    if(!Object.hasOwn(s(),el.id))return;
+    s()[el.id]=el.type==='checkbox'?el.checked:el.value;
+    if(el.id==='file')changeTable();
+    if(el.id==='mode'||el.id==='file'){ fields(); $(el.id).focus(); }
+    recalc();
+  });
+  $('fields').addEventListener('change',async event=>{
+    if(event.target.id!=='upload')return;
+    const files=Array.from(event.target.files);
+    if(!files.length)return;
+    const id=++importId;
+    try{
+      if(files.length>8||files.reduce((sum,f)=>sum+f.size,0)>8*1024*1024)throw Error(t('每批最多 8 个文件、合计 8 MiB。','Limit 8 files and 8 MiB total.'));
+      const parsed=[];
+      for(const f of files){
+        try{parsed.push({...HistoryTable.parse(await f.text()),name:f.name});}
+        catch(e){throw Error(f.name+' · '+e.message);}
+      }
+      if(importId!==id||active!==3)return;
+      tables=parsed; s().file=0; changeTable(); fields(); recalc();
+    }catch(e){
+      if(importId!==id||active!==3)return;
+      event.target.value='';
+      $('message').textContent=t('未导入，仍显示此前数据。','Import failed. Previous data retained. ')+e.message;
+      $('message').setAttribute('role','alert');
+    }
+  });
+  $('nav').onclick=e=>{
+    const btn=e.target.closest('button');
+    if(!btn)return;
+    importId++; active=Number(btn.dataset.index); draw();
+    $('nav').children[active].focus({preventScroll:true});
+  };
+  $('reset').onclick=()=>{importId++;state[active]={...defaults[active]};if(active===3)tables=[example()];draw();};
+  $('lang').onclick=()=>{english=!english;draw();};
+  function save(bytes,mime,ext){
+    const url=URL.createObjectURL(new Blob([bytes],{type:mime}));
+    const link=document.createElement('a');
+    link.href=url;link.download='CFD-'+['mesh','layers','gci','monitors'][active]+'.'+ext;
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  $('print').onclick=()=>window.print();
+  $('svg').onclick=()=>save(report.plot,'image/svg+xml;charset=utf-8','svg');
+  $('excel').onclick=()=>{
+    try{
+      const rows=[['CFD Mesh Toolkit 0.1.0',names()[active]],...report.rows,['Notes',report.notes],['Warning',report.warning||''],['Method',$('method').textContent]];
+      save(Workbook.write([{name:'Summary',rows},...(report.sheets||[])]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx');
+    }catch(e){$('message').textContent=t('导出失败。','Export failed. ')+e.message;}
+  };
+  draw();
+})();
+
+</script>
+</body>
+</html>
